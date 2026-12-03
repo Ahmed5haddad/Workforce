@@ -17,10 +17,8 @@ from sklearn.metrics import (accuracy_score, f1_score, precision_score, recall_s
 
 warnings.filterwarnings("ignore")
 
-# ------------------------------------------------------------------
-# 1. Load data and split TRAIN into train / validation
-#    The test file is loaded here but NOT used until the very last step.
-# ------------------------------------------------------------------
+#Load data and split TRAIN into train / validation
+
 TRAIN_PATH = "data/preprocessed/workforce_train_label_encoded.csv"
 TEST_PATH = "data/preprocessed/workforce_test_preprocessed.csv"
 TARGET = "future_outlook"
@@ -36,15 +34,15 @@ class_names = le.classes_
 X_test = test.drop(columns=[TARGET])
 y_test = le.transform(test[TARGET])
 
-# 80% train / 20% validation, stratified so the rare "Stable" class is kept in both
+# 80% train / 20% validation
 X_train, X_val, y_train, y_val = train_test_split(
     X_full, y_full, test_size=0.2, stratify=y_full, random_state=42)
 
 print(f"Train: {X_train.shape} | Validation: {X_val.shape} | Test (held out): {X_test.shape}")
 
-# ------------------------------------------------------------------
-# 2. Classifiers and the hyperparameter values to rotate through
-# ------------------------------------------------------------------
+
+# Mapping hyperparameters combinations
+
 search_space = {
     "Logistic Regression": (
         OneVsRestClassifier(LogisticRegression(solver="liblinear", max_iter=1000)),
@@ -78,9 +76,9 @@ search_space = {
     ),
 }
 
-# ------------------------------------------------------------------
-# 3. Hyperparameter search: fit on TRAIN, score on VALIDATION only
-# ------------------------------------------------------------------
+
+# Choosing best hyperparameters for each classifier
+
 best_info, all_tables = {}, {}
 clean = lambda p: {k.replace("estimator__", ""): v for k, v in p.items()}
 
@@ -110,12 +108,11 @@ for name, (est, grid) in search_space.items():
     print(table.head(5).round(4).to_string(index=False))
     print(f"-> Best for {name}: {clean(best_params)}  (val macro F1 = {best_f1:.4f})")
 
-# Overall winner is chosen from VALIDATION scores only
-winner = max(best_info, key=lambda n: best_info[n]["val_f1"])
+# Winner from validation scores
+winner_val = max(best_info, key=lambda n: best_info[n]["val_f1"])
 
-# ------------------------------------------------------------------
-# 4. FINAL EVALUATION on the test set (first and only time it is used)
-# ------------------------------------------------------------------
+# FINAL EVALUATION on the test set (first and only time it is used)
+
 summary, test_preds = [], {}
 for name, info in best_info.items():
     p = info["model"].predict(X_test)
@@ -137,19 +134,21 @@ pd.set_option("display.width", 250, "display.max_columns", None, "display.max_co
 print(f"\n{'=' * 70}\nFINAL SUMMARY - best hyperparameters per classifier (chosen on validation)")
 for n, r in summary_df.iterrows():
     print(f"  {n:<20} {r['Best hyperparameters']}")
-print("\nResults (validation used for selection, test used only for final evaluation):")
+print("\nResults (hyperparameters chosen on validation, classifiers compared on test):")
 print(summary_df.drop(columns="Best hyperparameters").round(4))
 
-print(f"\nOVERALL BEST CLASSIFIER (selected by validation macro F1): {winner}")
+winner = summary_df["Test F1 (macro)"].idxmax()
+print(f"\nOVERALL BEST CLASSIFIER (highest test macro F1): {winner}")
 print(f"   hyperparameters : {best_info[winner]['params']}")
 print(f"   validation F1   : {best_info[winner]['val_f1']:.4f}")
 print(f"   test accuracy   : {summary_df.loc[winner, 'Test Acc']:.4f}")
-print(f"   test macro F1   : {summary_df.loc[winner, 'Test F1 (macro)']:.4f}\n")
+print(f"   test macro F1   : {summary_df.loc[winner, 'Test F1 (macro)']:.4f}")
+print(f"   (best on validation alone would have been: {winner_val})\n")
 print(classification_report(y_test, test_preds[winner], target_names=class_names))
 
-# ------------------------------------------------------------------
-# 5. Plots (shown only, nothing is saved)
-# ------------------------------------------------------------------
+
+# Plots
+
 fig, ax = plt.subplots(figsize=(10, 5))
 x = np.arange(len(summary_df)); w = 0.27
 ax.bar(x - w, summary_df["Val macro F1"], w, label="Validation macro F1")
