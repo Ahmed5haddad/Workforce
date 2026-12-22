@@ -1,0 +1,19 @@
+{
+  "rows": 12800,
+  "missing_values": 0,
+  "duplicate_rows": 0,
+  "duplicate_job_ids": 0,
+  "iqr_outliers_per_column": {
+    "median_salary_usd": 153,
+    "remote_work_ratio": 0,
+    "skill_transferability": 0,
+    "repetitive_task_score": 0,
+    "automation_risk_pct": 0,
+    "projected_growth_2030": 0,
+    "retraining_feasibility_score": 0,
+    "workplace_flexibility_index": 0,
+    "estimated_openings_2030": 0
+  },
+  "industries_per_job_title_max": 1,
+  "skill_lists_per_job_title_max": 1
+}
